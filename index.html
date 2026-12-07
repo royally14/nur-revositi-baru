@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0d14">
+<title>Video Player</title>
+<style>
+  :root{--bg:#0b0d14;--card:#141824;--line:#232a3d;--text:#e8ebf5;--muted:#8b93ab;--a:#7c5cff;--b:#e52e71}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 50% -10%,#1d1740 0%,var(--bg) 60%) no-repeat,var(--bg);
+       color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+  header{display:flex;align-items:center;justify-content:space-between;max-width:980px;margin:0 auto;padding:18px 16px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.3px}
+  .logo i{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--a),var(--b));
+          display:grid;place-items:center;box-shadow:0 6px 18px rgba(124,92,255,.45)}
+  .logo i svg{width:16px;height:16px;fill:#fff;margin-left:2px}
+  .badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;color:#fff;
+         background:linear-gradient(135deg,var(--a),var(--b))}
+  main{max-width:980px;margin:0 auto;padding:0 16px 40px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;
+        box-shadow:0 20px 60px rgba(0,0,0,.45),0 0 0 1px rgba(124,92,255,.08)}
+  .player{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;user-select:none}
+  .player:fullscreen{border-radius:0;aspect-ratio:auto}
+  video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
+  #big{position:absolute;inset:0;display:grid;place-items:center;cursor:pointer;
+       background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.55))}
+  #big button{width:92px;height:92px;border:0;border-radius:50%;cursor:pointer;
+       background:linear-gradient(135deg,var(--a),var(--b));display:grid;place-items:center;
+       box-shadow:0 0 0 10px rgba(255,255,255,.08),0 12px 30px rgba(229,46,113,.45);transition:transform .2s}
+  #big:hover button{transform:scale(1.08)}
+  #big svg{width:42px;height:42px;fill:#fff;margin-left:6px}
+  #spin{position:absolute;inset:0;margin:auto;width:46px;height:46px;border-radius:50%;display:none;
+        border:4px solid rgba(255,255,255,.2);border-top-color:#fff;animation:sp 1s linear infinite;pointer-events:none}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .controls{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 10px;opacity:0;transition:opacity .25s;
+            background:linear-gradient(0deg,rgba(0,0,0,.85),transparent)}
+  .player.active .controls,.player.paused.started .controls{opacity:1}
+  .bar{position:relative;height:5px;background:rgba(255,255,255,.25);border-radius:9px;cursor:pointer;margin-bottom:10px}
+  .bar:hover{height:7px}
+  .buf,.fill{position:absolute;left:0;top:0;bottom:0;border-radius:9px}
+  .buf{background:rgba(255,255,255,.3);width:0}
+  .fill{background:linear-gradient(90deg,var(--a),var(--b));width:0}
+  .row{display:flex;align-items:center;gap:10px}
+  .row .sp{flex:1}
+  .ib{background:none;border:0;color:#fff;cursor:pointer;width:34px;height:34px;border-radius:8px;display:grid;place-items:center}
+  .ib:hover{background:rgba(255,255,255,.14)}
+  .ib svg{width:22px;height:22px;fill:#fff}
+  .time{font-size:13px;color:#dfe3f2;font-variant-numeric:tabular-nums;white-space:nowrap}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:80px;height:4px;border-radius:9px;background:rgba(255,255,255,.3);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#fff}
+  select{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:8px;padding:5px 6px;font-size:12px;cursor:pointer}
+  select option{color:#000}
+  .info{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 6px 4px;flex-wrap:wrap}
+  .info h1{font-size:17px;font-weight:700}
+  .info p{font-size:13px;color:var(--muted);margin-top:3px}
+  .pill{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:6px 12px;border-radius:99px}
+  #msg{color:#ff8a9b;padding:10px 6px;font-size:14px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 30px}
+  @media(max-width:600px){#vol,.hide-m{display:none}#big button{width:72px;height:72px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>VideoPlayer</div>
+  <span class="badge">HD PLAYER</span>
+</header>
+
+<main>
+  <div class="card">
+    <div class="player paused" id="box">
+      <video id="v" playsinline preload="metadata" referrerpolicy="no-referrer"></video>
+      <div id="spin"></div>
+      <div id="big"><button aria-label="Putar"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></div>
+
+      <div class="controls">
+        <div class="bar" id="bar"><div class="buf" id="buf"></div><div class="fill" id="fill"></div></div>
+        <div class="row">
+          <button class="ib" id="pp" aria-label="Play/Pause"></button>
+          <button class="ib hide-m" id="back" aria-label="Mundur 10 detik" title="-10 detik">
+            <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+          <button class="ib hide-m" id="fwd" aria-label="Maju 10 detik" title="+10 detik">
+            <svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/></svg></button>
+          <button class="ib" id="mute" aria-label="Suara"></button>
+          <input type="range" id="vol" min="0" max="1" step="0.05" value="1">
+          <span class="time" id="time">0:00 / 0:00</span>
+          <span class="sp"></span>
+          <select id="speed" title="Kecepatan">
+            <option value="0.5">0.5x</option><option value="0.75">0.75x</option>
+            <option value="1" selected>1x</option><option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option><option value="2">2x</option>
+          </select>
+          <button class="ib" id="fs" aria-label="Layar penuh">
+            <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="info">
+      <div>
+        <h1 id="title">Memuat video…</h1>
+        <p>Tekan <b>Spasi</b> untuk play/pause, <b>F</b> layar penuh, <b>M</b> bisukan, panah kiri/kanan untuk geser.</p>
+      </div>
+      <span class="pill" id="pill">ID: -</span>
+    </div>
+    <div id="msg"></div>
+  </div>
+</main>
+<footer>© <span id="yr"></span> VideoPlayer. Semua hak dilindungi.</footer>
+
+<script>
+// ================== PENGATURAN ==================
+const CONFIG = {
+  videoBase: "https://cdn2.videy.co/",          // ?id=XXXX -> videoBase + XXXX + ".mp4"
+  redirectUrl: "https://susigkeit.com/2172183"  // iklan yang terbuka saat tombol play pertama diklik
+};
+// =================================================
+
+const $ = s => document.getElementById(s);
+const v = $("v"), box = $("box"), big = $("big"), msg = $("msg");
+const ICON = {
+  play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
+  vol:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>',
+  mute:'<svg viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.5 2.5zM19 12a7 7 0 0 1-.6 2.8l1.5 1.5A9 9 0 0 0 21 12a9 9 0 0 0-6-8.5v2.1A7 7 0 0 1 19 12zM4.3 3L3 4.3 7.7 9H3v6h4l5 5v-6.7l4.2 4.2c-.7.5-1.4.9-2.2 1.1v2.1a9 9 0 0 0 3.6-1.8l2.1 2.1 1.3-1.3L4.3 3zM12 4L9.9 6.1 12 8.2z"/></svg>'
+};
+$("pp").innerHTML = ICON.play; $("mute").innerHTML = ICON.vol;
+$("yr").textContent = new Date().getFullYear();
+
+// --- Ambil id dari URL ---
+const id = (new URLSearchParams(location.search).get("id") || "").trim().replace(/\.mp4$/i, "");
+let valid = /^[\w-]+$/.test(id);
+if (!valid) {
+  $("title").textContent = "Video tidak ditemukan";
+  msg.textContent = "Parameter id tidak ada atau tidak valid. Contoh: ?id=KMNqNa0q1";
+  big.style.display = "none";
+} else {
+  $("title").textContent = "Video " + id;
+  $("pill").textContent = "ID: " + id;
+  document.title = "Video " + id + " - VideoPlayer";
+  v.src = CONFIG.videoBase + id + ".mp4";
+}
+v.addEventListener("error", () => {
+  $("title").textContent = "Video gagal dimuat";
+  msg.textContent = "Pastikan id benar dan file masih tersedia di CDN.";
+  big.style.display = "none"; $("spin").style.display = "none";
+});
+
+// --- Utilitas ---
+const fmt = t => { if (!isFinite(t)) return "0:00"; t = Math.floor(t);
+  const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = t%60;
+  return (h ? h+":"+String(m).padStart(2,"0") : m)+":"+String(s).padStart(2,"0"); };
+
+// --- Play / Pause (iklan terbuka sekali di klik play pertama) ---
+let started = false;
+function toggle() {
+  if (!valid) return;
+  if (!started) {
+    started = true;
+    window.open(CONFIG.redirectUrl, "_blank", "noopener");
+    big.style.display = "none"; box.classList.add("started");
+  }
+  v.paused ? v.play().catch(() => msg.textContent = "Video tidak bisa diputar.") : v.pause();
+}
+big.addEventListener("click", toggle);
+$("pp").addEventListener("click", toggle);
+v.addEventListener("click", toggle);
+v.addEventListener("play",  () => { $("pp").innerHTML = ICON.pause; box.classList.remove("paused"); });
+v.addEventListener("pause", () => { $("pp").innerHTML = ICON.play;  box.classList.add("paused"); });
+v.addEventListener("waiting", () => $("spin").style.display = "block");
+v.addEventListener("playing", () => $("spin").style.display = "none");
+v.addEventListener("canplay", () => $("spin").style.display = "none");
+
+// --- Progress ---
+v.addEventListener("timeupdate", () => {
+  $("fill").style.width = (v.currentTime / v.duration * 100 || 0) + "%";
+  $("time").textContent = fmt(v.currentTime) + " / " + fmt(v.duration);
+});
+v.addEventListener("progress", () => {
+  if (v.buffered.length) $("buf").style.width = (v.buffered.end(v.buffered.length-1) / v.duration * 100) + "%";
+});
+v.addEventListener("loadedmetadata", () => $("time").textContent = "0:00 / " + fmt(v.duration));
+$("bar").addEventListener("click", e => {
+  const r = $("bar").getBoundingClientRect();
+  v.currentTime = (e.clientX - r.left) / r.width * v.duration;
+});
+$("back").addEventListener("click", () => v.currentTime -= 10);
+$("fwd").addEventListener("click", () => v.currentTime += 10);
+
+// --- Volume, kecepatan, layar penuh ---
+$("vol").addEventListener("input", e => { v.volume = e.target.value; v.muted = v.volume === 0; });
+function toggleMute(){ v.muted = !v.muted; }
+$("mute").addEventListener("click", toggleMute);
+v.addEventListener("volumechange", () => $("mute").innerHTML = (v.muted || v.volume === 0) ? ICON.mute : ICON.vol);
+$("speed").addEventListener("change", e => v.playbackRate = parseFloat(e.target.value));
+function toggleFS(){ document.fullscreenElement ? document.exitFullscreen() : (box.requestFullscreen || box.webkitRequestFullscreen).call(box); }
+$("fs").addEventListener("click", toggleFS);
+v.addEventListener("dblclick", toggleFS);
+
+// --- Tampilkan kontrol saat mouse bergerak ---
+let hideT;
+box.addEventListener("mousemove", () => { box.classList.add("active"); clearTimeout(hideT);
+  hideT = setTimeout(() => box.classList.remove("active"), 2500); });
+box.addEventListener("mouseleave", () => box.classList.remove("active"));
+
+// --- Shortcut keyboard ---
+document.addEventListener("keydown", e => {
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); toggle(); }
+  else if (e.key === "f" || e.key === "F") toggleFS();
+  else if (e.key === "m" || e.key === "M") toggleMute();
+  else if (e.key === "ArrowRight") v.currentTime += 5;
+  else if (e.key === "ArrowLeft") v.currentTime -= 5;
+});
+</script>
+
+<!-- Iklan popunder -->
+<script>(function(s){s.dataset.zone='12445969',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+
+<!-- Histats.com  START  (aync)-->
+<script type="text/javascript">var _Hasync= _Hasync|| [];
+_Hasync.push(['Histats.start', '1,4965497,4,0,0,0,00010000']);
+_Hasync.push(['Histats.fasi', '1']);
+_Hasync.push(['Histats.track_hits', '']);
+(function() {
+var hs = document.createElement('script'); hs.type = 'text/javascript'; hs.async = true;
+hs.src = ('//s10.histats.com/js15_as.js');
+(document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(hs);
+})();</script>
+<noscript><a href="/" target="_blank"><img src="//sstatic1.histats.com/0.gif?4965497&101" alt="free web stats" border="0"></a></noscript>
+<!-- Histats.com  END  -->
+</body>
+</html>
